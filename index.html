@@ -291,19 +291,23 @@ async function gemini(parts){
     for(const m of list){
       if(tried.has(m))continue;tried.add(m);
       try{
-        const j=await gfetch('models/'+m+':generateContent',{contents:[{role:'user',parts}],generationConfig:{temperature:0,responseMimeType:'application/json'}});
+        const call=()=>gfetch('models/'+m+':generateContent',{contents:[{role:'user',parts}],generationConfig:{temperature:0,responseMimeType:'application/json'}});
+        let j;
+        try{j=await call()}catch(e1){if(e1.status===503||/high demand|overloaded/i.test(e1.message)){await new Promise(r=>setTimeout(r,1500));j=await call()}else throw e1}
         const t=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts||[]).map(p=>p.text||'').join('');
         if(!fixed&&store.get('model','')!==m){store.set('model',m);showModel()}
         return t;
       }catch(e){
         lastErr=e;
         if(e.status===400&&/api key/i.test(e.message)||e.status===401||e.status===403&&/key/i.test(e.message))throw Object.assign(e,{badkey:true});
-        const tryNext=e.status===404||e.status===429||/limit: ?0\b|not (?:available|supported)/i.test(e.message);
+        const busyErr=e.status===503||e.status===500||/high demand|overloaded|unavailable/i.test(e.message);
+        if(busyErr)e.status=503;
+        const tryNext=busyErr||e.status===404||e.status===429||/limit: ?0\b|not (?:available|supported)/i.test(e.message);
         if(!tryNext)throw e;
       }
     }
     if(fixed||round)break;
-    list=(await modelCandidates()).slice(0,4);
+    list=(await modelCandidates()).slice(0,6);
   }
   throw lastErr||new Error('No free model available');
 }
@@ -423,7 +427,7 @@ function showSettings(){
     store.set('key',$('kIn').value.trim());store.set('modelOverride',$('mIn').value.trim());store.set('model','');
     $('kMsg').textContent='Testing…';
     try{await gemini([{text:'Reply with only this JSON: {"ok":true}'}]);$('kMsg').textContent='All set. Label photos will work now.'}
-    catch(err){$('kMsg').textContent=err.badkey?'That key didn’t work. Check you copied all of it.':err.status===429?'Key saved. Google’s free limit is busy right now, so try a label in a minute.':'Problem: '+String(err.message).slice(0,160)}};
+    catch(err){$('kMsg').textContent=err.badkey?'That key didn’t work. Check you copied all of it.':err.status===429||err.status===503?'Key saved. Google’s free models are busy right now, so try a label again in a few minutes.':'Problem: '+String(err.message).slice(0,160)}};
   stage.scrollIntoView({behavior:'smooth',block:'start'});
 }
 
