@@ -193,21 +193,85 @@ async function lookupCode(code){
 }
 
 /* ---------- Foods without a label ---------- */
+const ALIAS={};
+[['unsalted nuts','cashew almond walnut pistachio hazelnut pecan brazil macadamia peanut nut mixed-nut'],
+ ['all seeds','seed sunflower pumpkin chia flax linseed sesame'],
+ ['fruit and vegetables','fruit vegetable veg apple banana orange satsuma clementine grape berry strawberry blueberry raspberry blackberry pear mango melon watermelon kiwi pineapple peach nectarine plum cherry apricot fig raisin sultana date prune carrot broccoli tomato cucumber pepper spinach lettuce salad onion mushroom sweetcorn corn cauliflower cabbage courgette aubergine celery avocado beetroot kale leek parsnip swede turnip'],
+ ['chicken and turkey','chicken turkey'],['lean pork','beef steak pork lamb mince ham'],['sausages','sausage hotdog hot-dog salami pepperoni chorizo'],
+ ['bacon','bacon'],['burgers','burger'],['oily fish','salmon mackerel sardine trout herring pilchard kipper'],
+ ['fish and shellfish','fish cod haddock tuna pollock plaice basa seabass prawn shrimp crab mussel squid'],['fish fingers','fishfinger'],
+ ['eggs','egg'],['milk','milk'],['yogurt','yoghurt yogurt'],['cheese','cheese halloumi'],['butter','butter'],['cream','cream'],
+ ['ice cream','icecream ice-cream gelato'],['bread','bread toast roll baguette sourdough'],['rice','rice'],['pasta','pasta spaghetti penne macaroni lasagne'],
+ ['breakfast cereals','cereal cornflake granola'],['oats','porridge oat oatmeal muesli'],['chips','chip fries'],['crisps','crisp'],['popcorn','popcorn'],
+ ['cakes','cake brownie cupcake'],['biscuits','biscuit cookie'],['chocolate','chocolate'],['boiled sweets','sweet candy lolly'],['pizza','pizza'],
+ ['baked beans','bean'],['lentils','lentil dal dhal'],['chick peas','chickpea'],['hummus','hummus houmous'],['tofu','tofu'],['soya','soya soy edamame'],
+ ['fruit juice','juice smoothie'],['fizzy drinks','fizzy cola lemonade pop squash'],['olive','olive'],['coconut','coconut'],['potatoes','potato'],
+ ['pies','pie pasty pastry'],['doughnuts','doughnut donut'],['croissants','croissant'],['jam','jam honey marmalade'],['ketchup','ketchup sauce']
+].forEach(([target,words])=>words.split(' ').forEach(w=>{(ALIAS[w]=ALIAS[w]||[]).push(target)}));
+const stem=w=>w.replace(/ies$/,'y').replace(/(oes|ches|shes|sses)$/,m=>m.slice(0,-2)).replace(/([^s])s$/,'$1');
+function sheetMatches(q){
+  const words=q.toLowerCase().split(/[\s,]+/).filter(x=>x.length>2).map(stem);if(!words.length)return [];
+  const targets=words.map(w=>[w,...(ALIAS[w]||[])]);
+  const rx=t=>new RegExp('\\b'+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(s|es)?\\b','i');
+  const hit=(i,ts)=>ts.some(t=>rx(t).test(i.t));
+  let r=SHEET_ITEMS.filter(i=>targets.every(ts=>hit(i,ts)));
+  if(!r.length)r=SHEET_ITEMS.filter(i=>targets.some(ts=>hit(i,ts)));
+  return r.slice(0,8);
+}
+const median=a=>{const s=a.filter(v=>v!=null).sort((x,y)=>x-y);if(!s.length)return null;const m=s.length>>1;return Math.round((s.length%2?s[m]:(s[m-1]+s[m])/2)*100)/100};
+async function typicalFood(q){
+  const words=q.toLowerCase().split(/[\s,]+/).filter(x=>x.length>2).map(stem);
+  const u='https://world.openfoodfacts.org/cgi/search.pl?action=process&json=1&search_simple=1&page_size=60&sort_by=unique_scans_n&tagtype_0=countries&tag_contains_0=contains&tag_0=united-kingdom&fields='+OFF_FIELDS+'&search_terms='+encodeURIComponent(q);
+  const j=await(await fetch(u)).json();
+  const GENERIC=/^(nut|fresh|plain|raw|food|whole|natural|organic|uk|british|the|and|with)$/;
+  let key=words.filter(w=>!GENERIC.test(w));if(!key.length)key=words.slice(0,1);
+  const ps=(j.products||[]).map(x=>fromOff(x)).filter(p=>p.per100.sat!=null&&key.every(w=>p.name.toLowerCase().includes(w.slice(0,Math.max(4,w.length-1)))));
+  if(ps.length<3)return null;
+  const cats={};ps.forEach(p=>cats[p.category]=(cats[p.category]||0)+1);
+  const category=Object.entries(cats).sort((a,b)=>b[1]-a[1])[0][0];
+  const drinks=ps.filter(p=>p.kind==='drink').length;
+  const sats=ps.map(p=>p.per100.sat).sort((a,b)=>a-b);
+  return {name:q.charAt(0).toUpperCase()+q.slice(1)+' (typical)',source:'typical',count:ps.length,satRange:[sats[0],sats[sats.length-1]],
+    kind:drinks>ps.length/2?'drink':'food',category,cats:ps[0].cats,
+    per100:{fat:median(ps.map(p=>p.per100.fat)),sat:median(sats),sugar:median(ps.map(p=>p.per100.sugar)),salt:median(ps.map(p=>p.per100.salt))},
+    ingredients:ps.filter(p=>p.ingredients).slice(0,1).map(p=>p.ingredients).join('')};
+}
 function showAsk(){
   stage.innerHTML=`<div class="card"><div class="body" style="padding-top:18px"><h3>Check a food</h3><p class="note" style="margin-top:4px">Fresh food, a menu item, something at a friend’s house…</p>
-  <form id="af" class="row"><input id="aq" placeholder="e.g. croissant, fish fingers, feta" autocomplete="off" style="flex:1"><button class="btn" type="submit">Ask</button></form>
-  <ul class="list" id="am"></ul><div id="aOut"></div></div></div>`;
+  <form id="af" class="row"><input id="aq" placeholder="e.g. cashew nuts, croissant, feta" autocomplete="off" style="flex:1"><button class="btn" type="submit">Check</button></form>
+  <div id="aSheet"></div><div id="aOut"></div></div></div>`;
   const q=$('aq');q.focus();
-  q.oninput=()=>{const w=q.value.toLowerCase().split(/[\s,]+/).filter(x=>x.length>2);
-    $('am').innerHTML=w.length?SHEET_ITEMS.filter(i=>w.every(x=>i.t.toLowerCase().includes(x.replace(/s$/,'')))).slice(0,8).map(i=>`<li><span class="dot d-${i.v}"></span><span>${esc(i.t)}</span><span class="when">${VT[i.v]}</span></li>`).join(''):''};
-  $('af').onsubmit=async e=>{e.preventDefault();const food=q.value.trim();if(!food)return;
-    if(!store.get('key',''))return aiError({nokey:true});
-    $('aOut').innerHTML='<div class="busy" style="padding:14px 0"><div class="spin"></div><div>Checking her sheet…</div></div>';
-    const list=Object.entries(SHEET).map(([v,s])=>({green:'BEST CHOICE',amber:'OCCASIONALLY',red:'BEST AVOIDED'}[v]+': '+s.replace(/\|/g,'; '))).join('\n');
-    try{const d=parseJSON(await gemini([{text:`A child with familial hypercholesterolaemia (FH) follows this Heart UK diet sheet:\n${list}\nThe sheet's main aim is low saturated fat; also less sugar and salt. Where does this food fit: "${food.replace(/"/g,"'").slice(0,120)}"? Judge a typical UK version. Reply with ONLY JSON: {"verdict":"green|amber|red|unsure","reason":"one short sentence pointing to the sheet","swap":"a better swap from the sheet, or null"}`}]))||{};
-      const v=['green','amber','red'].includes(d.verdict)?d.verdict:'grey';
-      $('aOut').innerHTML=`<div class="card" style="margin-top:12px"><div class="band v-${v}"><div class="verdict"><i></i>${VT[v]}</div><p>${esc(food)}</p></div><div class="body" style="padding-top:12px"><p>${esc(d.reason||'Not covered clearly by her sheet. Check the label if it has one.')}</p>${d.swap?`<p class="note">Try instead: ${esc(d.swap)}</p>`:''}<p class="note">For anything packaged, the label check is more exact.</p></div></div>`;
-    }catch(err){$('aOut').innerHTML=`<p class="note">${err&&err.status===429?'Google’s free limit is reached for now. Try again in a minute.':'Couldn’t check that just now. Please try again.'}</p>`}};
+  const renderSheet=()=>{const m=sheetMatches(q.value);
+    $('aSheet').innerHTML=m.length?'<p class="kicker">On her sheet</p><ul class="list">'+m.map(i=>`<li><span class="dot d-${i.v}"></span><span>${esc(i.t)}</span><span class="when">${VT[i.v]}</span></li>`).join('')+'</ul>':''};
+  q.oninput=renderSheet;
+  $('af').onsubmit=async e=>{e.preventDefault();const food=q.value.trim();if(!food)return;renderSheet();
+    $('aOut').innerHTML='<div class="busy" style="padding:14px 0"><div class="spin"></div><div>Looking up typical values…</div></div>';
+    let t=null;try{t=await typicalFood(food)}catch{}
+    if(q.value.trim()!==food)return;
+    const gem=store.get('key','')?'<button class="btn ghost" type="button" id="aGem">Ask Gemini</button>':'';
+    if(t){showTypical(t);return}
+    $('aOut').innerHTML=`<p class="note">${navigator.onLine?'Not enough products in the food database to give typical values.':'You’re offline, so only her sheet can be checked.'}${$('aSheet').innerHTML?' Use the sheet matches above.':' Try a simpler name, e.g. “cashew” rather than “roasted cashew snack”.'}</p><div class="row">${gem}</div>`;
+    if($('aGem'))$('aGem').onclick=()=>askGemini(food);
+  };
+}
+function showTypical(t){
+  const r=evaluate(t),n=t.per100;
+  const tile=(k,lab)=>`<div class="tile ${r.L[k]?'t-'+r.L[k]:''}"><small>${lab}</small><b>${n[k]==null?'–':esc(n[k])+'g'}</b><em>${r.L[k]?{low:'Low',med:'Med',high:'High'}[r.L[k]]:'?'}</em></div>`;
+  const li=a=>a.map(x=>`<li>${esc(x)}</li>`).join('');
+  $('aOut').innerHTML=`<div class="card" style="margin-top:12px;background:var(--bg);border:1.5px solid var(--line)"><div class="band v-${r.verdict}"><div class="verdict"><i></i>${VT[r.verdict]}</div><p>${esc(t.name)}</p></div>
+  <div class="tiles">${tile('fat','Fat')}${tile('sat','Saturates')}${tile('sugar','Sugars')}${tile('salt','Salt')}</div>
+  <div class="body">${r.why.filter(w=>!/^Not read/.test(w)).length?`<p class="kicker">Why</p><ul>${li(r.why.filter(w=>!/^Not read/.test(w)))}</ul>`:''}${r.good.length?`<p class="kicker">Good points</p><ul>${li(r.good)}</ul>`:''}
+  <p class="note">Typical per 100${r.u}: the middle value of ${t.count} UK products in Open Food Facts. Saturated fat ranged ${esc(t.satRange[0])}–${esc(t.satRange[1])}g, so salted, roasted or coated versions can differ. Check the label when there is one.</p>
+  ${store.get('key','')?'<div class="row"><button class="btn ghost" type="button" id="aGem">Ask Gemini too</button></div>':''}</div></div>`;
+  if($('aGem'))$('aGem').onclick=()=>askGemini(t.name.replace(/ \(typical\)$/,''));
+}
+async function askGemini(food){
+  $('aOut').innerHTML='<div class="busy" style="padding:14px 0"><div class="spin"></div><div>Asking Gemini…</div></div>';
+  const list=Object.entries(SHEET).map(([v,s])=>({green:'BEST CHOICE',amber:'OCCASIONALLY',red:'BEST AVOIDED'}[v]+': '+s.replace(/\|/g,'; '))).join('\n');
+  try{const d=parseJSON(await gemini([{text:`A child with familial hypercholesterolaemia (FH) follows this Heart UK diet sheet:\n${list}\nThe sheet's main aim is low saturated fat; also less sugar and salt. Where does this food fit: "${food.replace(/"/g,"'").slice(0,120)}"? Judge a typical UK version. Reply with ONLY JSON: {"verdict":"green|amber|red|unsure","reason":"one short sentence pointing to the sheet","swap":"a better swap from the sheet, or null"}`}]))||{};
+    const v=['green','amber','red'].includes(d.verdict)?d.verdict:'grey';
+    $('aOut').innerHTML=`<div class="card" style="margin-top:12px;background:var(--bg);border:1.5px solid var(--line)"><div class="band v-${v}"><div class="verdict"><i></i>${VT[v]}</div><p>${esc(food)} (Gemini)</p></div><div class="body" style="padding-top:12px"><p>${esc(d.reason||'Not covered clearly by her sheet.')}</p>${d.swap?`<p class="note">Try instead: ${esc(d.swap)}</p>`:''}</div></div>`;
+  }catch(err){$('aOut').innerHTML=`<p class="note">${err&&(err.status===429||err.status===503)?'Gemini is busy right now. Try again later.':'Couldn’t ask Gemini just now.'}</p>`}
 }
 
 /* ---------- Settings ---------- */
