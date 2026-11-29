@@ -24,6 +24,9 @@
 .steps{padding-left:20px}.steps li{margin:6px 0}
 .hint{background:var(--card);border-radius:14px;padding:12px 14px;margin-top:14px;font-size:15px}
 #lq{margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.chip{min-height:40px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:600 14px Figtree,sans-serif;cursor:pointer}
+.gcard{border-bottom:1px solid var(--line)}.gcard summary{display:flex;align-items:center;gap:10px;padding:12px 2px;cursor:pointer;list-style:none;min-height:44px}.gcard summary::-webkit-details-marker{display:none}
+.gname{font-weight:600}.gbody{padding:0 2px 12px 24px}.gbody p{margin:4px 0}
 .banner{margin:0;padding:14px 18px 0;font-size:15px}.swaps li{padding:4px}
 .btn.ghost{background:var(--bg);border:1.5px solid var(--line)}
 .wrap{padding-bottom:max(48px,env(safe-area-inset-bottom))}
@@ -53,7 +56,6 @@
     <button class="link" id="bType" type="button">Type values in</button>
     <button class="link" id="bAsk" type="button">Check a food with no label</button>
   </div>
-  <p class="hint hide" id="keyHint">Barcode scanning works now. To read label photos, add a free Google key in Settings (the cog, top right).</p>
 
   <div id="stage"></div>
 

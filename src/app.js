@@ -237,14 +237,21 @@ async function typicalFood(q){
     ingredients:ps.filter(p=>p.ingredients).slice(0,1).map(p=>p.ingredients).join('')};
 }
 function showAsk(){
-  stage.innerHTML=`<div class="card"><div class="body" style="padding-top:18px"><h3>Check a food</h3><p class="note" style="margin-top:4px">Fresh food, a menu item, something at a friend’s house…</p>
-  <form id="af" class="row"><input id="aq" placeholder="e.g. cashew nuts, croissant, feta" autocomplete="off" style="flex:1"><button class="btn" type="submit">Check</button></form>
-  <div id="aSheet"></div><div id="aOut"></div></div></div>`;
+  stage.innerHTML=`<div class="card"><div class="body" style="padding-top:18px"><h3>Check a food</h3><p class="note" style="margin-top:4px">A dish, an ingredient, a menu item. Or browse a cuisine below.</p>
+  <form id="af" class="row"><input id="aq" placeholder="e.g. pad thai, coconut milk, halloumi" autocomplete="off" style="flex:1"><button class="btn" type="submit">Check</button></form>
+  <div class="chips">${Object.entries(CUISINES).map(([k,v])=>`<button type="button" class="chip" data-c="${k}">${v}</button>`).join('')}</div>
+  <div id="aGuide"></div><div id="aSheet"></div><div id="aOut"></div></div></div>`;
   const q=$('aq');q.focus();
-  const renderSheet=()=>{const m=sheetMatches(q.value);
+  const renderSheet=()=>{const g=guideMatches(q.value),m=sheetMatches(q.value);
+    $('aGuide').innerHTML=g.length?'<p class="kicker">Dishes and ingredients</p>'+g.map((f,i)=>guideCard(f,i===0)).join(''):'';
     $('aSheet').innerHTML=m.length?'<p class="kicker">On her sheet</p><ul class="list">'+m.map(i=>`<li><span class="dot d-${i.v}"></span><span>${esc(i.t)}</span><span class="when">${VT[i.v]}</span></li>`).join('')+'</ul>':''};
-  q.oninput=renderSheet;
+  q.oninput=()=>{renderSheet();$('aOut').innerHTML=''};
+  stage.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const c=b.dataset.c;q.value='';$('aSheet').innerHTML='';$('aOut').innerHTML='';
+    const part=(t,label)=>{const l=FOOD_GUIDE.filter(f=>f.c===c&&f.type===t).sort((a,b)=>RANK[a.v]-RANK[b.v]||a.name.localeCompare(b.name));return l.length?`<p class="kicker">${label}</p>`+l.map(f=>guideCard(f,false)).join(''):''};
+    $('aGuide').innerHTML=`<h3 style="margin-top:14px">${CUISINES[c]}</h3>`+part('dish','Dishes')+part('ingredient','Ingredients')});
   $('af').onsubmit=async e=>{e.preventDefault();const food=q.value.trim();if(!food)return;renderSheet();
+    if(guideMatches(food).length&&!e.force){$('aOut').innerHTML='<div class="row"><button class="btn ghost" type="button" id="aTyp">Also look up typical values</button></div>';
+      $('aTyp').onclick=()=>$('af').onsubmit({preventDefault(){},force:true});return}
     $('aOut').innerHTML='<div class="busy" style="padding:14px 0"><div class="spin"></div><div>Looking up typical values…</div></div>';
     let t=null;try{t=await typicalFood(food)}catch{}
     if(q.value.trim()!==food)return;
@@ -306,4 +313,3 @@ $('fLabel').onchange=e=>{if(e.target.files.length)readLabel(e.target.files);e.ta
 $('fGallery').onchange=e=>{if(e.target.files.length)readLabel(e.target.files);e.target.value=''};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&reader){stopScan();stage.innerHTML=''}});
 renderList();
-if(!store.get('key',''))$('keyHint').classList.remove('hide');

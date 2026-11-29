@@ -5,7 +5,7 @@ A phone web app that checks foods against a Heart UK cholesterol (FH) diet sheet
 - **Scan barcode**: live camera scan, looked up on Open Food Facts (free, no key).
 - **Snap the label**: read on the phone itself with Tesseract (free, no key; ~11 MB downloaded once). You check the numbers before the verdict. Google Gemini (free tier, your own key) is an optional second reader.
 - **Better swaps**: for red or amber products, similar UK products with less saturated fat from Open Food Facts.
-- **Check a food with no label**: matched against the sheet's food lists.
+- **Check a food with no label**: a built-in guide to about 145 East Asian, South-East Asian and Turkish/Middle Eastern dishes and ingredients (verdict, reason, swap, FH notes), the sheet's food lists, and typical values from Open Food Facts. The guide lives in `src/foods.js`.
 - Checks are saved on each phone (browser storage). Nothing is sent to this repository.
 
 Live at: https://mdavrandi.github.io/FH-food-checker/
