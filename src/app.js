@@ -10,12 +10,14 @@ function showResult(p,status){
   stage.innerHTML=`<div class="card"><div class="band v-${r.verdict}"><div class="verdict"><i></i>${VT[r.verdict]}</div><p>${esc(p.name||'This product')}: ${VS[r.verdict]}</p></div>
   <div class="tiles">${tile('fat','Fat')}${tile('sat','Saturates')}${tile('sugar','Sugars')}${tile('salt','Salt')}</div>
   <div class="body">${r.why.length?`<p class="kicker">Why</p><ul>${li(r.why)}</ul>`:''}${r.good.length?`<p class="kicker">Good points</p><ul>${li(r.good)}</ul>`:''}${r.fh.length?`<p class="kicker">FH note</p><ul>${li(r.fh)}</ul>`:''}
+  <div id="swaps"></div>
   <p class="note">Per 100${r.u}${p.basis==='calculated_from_serving'?' (worked out from the per-serving figures)':''}${p.source==='off'?' · from Open Food Facts, so check it matches the pack':''}${p.code?' · barcode '+esc(p.code):''}. ${esc(status||'')}</p>
   <div class="row"><button class="btn ghost" id="rFix" type="button">Fix values</button>${p.source==='off'?'<button class="btn ghost" id="rSnap" type="button">Snap label instead</button>':''}<button class="btn" id="rAgain" type="button">Check another</button></div></div></div>`;
   $('rFix').onclick=()=>showForm(current);
   if($('rSnap'))$('rSnap').onclick=()=>{pendingCode=current.code;$('fLabel').click()};
   $('rAgain').onclick=()=>{stage.innerHTML='';window.scrollTo({top:0,behavior:'smooth'})};
   stage.scrollIntoView({behavior:'smooth',block:'start'});
+  loadSwaps(p);
 }
 function busy(msg){stage.innerHTML=`<div class="card busy"><div class="spin"></div><div>${esc(msg)}</div></div>`}
 function message(title,text,buttons){
@@ -23,9 +25,9 @@ function message(title,text,buttons){
   for(const [label,fn,ghost] of buttons||[]){const b=document.createElement('button');b.type='button';b.className='btn'+(ghost?' ghost':'');b.textContent=label;b.onclick=fn;$('mRow').append(b)}
   stage.scrollIntoView({behavior:'smooth',block:'start'});
 }
-function showForm(p={}){
+function showForm(p={},opt={}){
   const n=p.per100||{},f=k=>n[k]==null?'':esc(n[k]);
-  stage.innerHTML=`<div class="card"><form class="grid" id="vf">
+  stage.innerHTML=`<div class="card">${opt.banner?`<p class="banner">${opt.banner}</p>`:''}<form class="grid" id="vf">
   <label class="full">Product name<input name="name" value="${esc(p.name||'')}" placeholder="e.g. Oat crunchy granola"></label>
   <div class="full seg"><label><input type="radio" name="kind" value="food" ${p.kind!=='drink'?'checked':''}>Food (per 100g)</label><label><input type="radio" name="kind" value="drink" ${p.kind==='drink'?'checked':''}>Drink (per 100ml)</label></div>
   <label class="full">What kind of product<select name="category">${[['general','Most foods and drinks'],['nuts_seeds','Nuts, seeds, nut butter'],['oil_spread','Oil or spread'],['juice','Fruit juice or smoothie']].map(([v,t])=>`<option value="${v}" ${p.category===v?'selected':''}>${t}</option>`).join('')}</select></label>
@@ -35,7 +37,8 @@ function showForm(p={}){
   <label>Salt (g)<input name="salt" inputmode="decimal" value="${f('salt')}"></label>
   <label class="full">Ingredients (optional, helps spot palm oil, butter, etc.)<textarea name="ingredients" rows="3">${esc(p.ingredients||'')}</textarea></label>
   <label class="full">Barcode (optional)<input name="code" inputmode="numeric" value="${esc(p.code||pendingCode||'')}"></label>
-  <div class="full row"><button class="btn" type="submit">Check it</button><button class="btn ghost" type="button" id="fCancel">Cancel</button></div></form></div>`;
+  <div class="full row"><button class="btn" type="submit">Check it</button>${opt.files&&store.get('key','')?'<button class="btn ghost" type="button" id="fGem">Read with Gemini</button>':''}<button class="btn ghost" type="button" id="fCancel">Cancel</button></div></form></div>`;
+  if($('fGem'))$('fGem').onclick=()=>readLabelGemini(opt.files);
   $('fCancel').onclick=()=>{stage.innerHTML=''};
   $('vf').onsubmit=e=>{e.preventDefault();const d=new FormData(e.target);
     finish({...p,name:d.get('name').trim(),kind:d.get('kind'),category:d.get('category'),ingredients:d.get('ingredients').trim(),code:(d.get('code')||'').replace(/\D/g,'')||null,source:'manual',
@@ -132,8 +135,8 @@ const parseJSON=t=>{const m=String(t||'').match(/\{[\s\S]*\}/);return m?JSON.par
 const READ_PROMPT=`You read UK food packaging photos for a parent checking foods against a cholesterol diet. Reply with ONLY this JSON:
 {"readable":true,"name":"product name or null","barcode":"digits printed under the barcode or null","kind":"food or drink","category":"general | nuts_seeds | oil_spread | juice","per100":{"fat":number|null,"sat":number|null,"sugar":number|null,"salt":number|null},"basis":"label_per_100 | calculated_from_serving | none","ingredients":"ingredients text as printed, or null","problem":"short note if something could not be read, or null"}
 Rules: use the per 100g / per 100ml column. "of which saturates" is sat, "of which sugars" is sugar. If only per-serving values and the serving size in g or ml are shown, calculate per 100 and set basis to calculated_from_serving. If only sodium is shown, salt = sodium x 2.5. Use null for any value you cannot read clearly. Never guess a number. kind is drink for anything sold to drink. If the photos show no food label at all, set readable to false.`;
-async function readLabel(files){
-  busy('Reading the label…');
+async function readLabelGemini(files){
+  busy('Reading the label with Gemini…');
   try{
     const parts=[{text:READ_PROMPT}];
     for(const f of [...files].slice(0,4))parts.push({inline_data:{mime_type:'image/jpeg',data:await b64(await shrink(f))}});
@@ -144,7 +147,7 @@ async function readLabel(files){
       category:['general','nuts_seeds','oil_spread','juice'].includes(d.category)?d.category:'general',
       per100:{fat:num(pd.fat),sat:num(pd.sat),sugar:num(pd.sugar),salt:num(pd.salt)},basis:d.basis||'',ingredients:String(d.ingredients||'')},
       d.problem?'Note: '+String(d.problem).slice(0,200):'');
-  }catch(e){aiError(e,()=>readLabel(files))}
+  }catch(e){aiError(e,()=>readLabelGemini(files))}
 }
 
 /* ---------- Barcodes: live camera + Open Food Facts ---------- */
@@ -181,14 +184,9 @@ async function lookupCode(code){
   busy('Looking up barcode '+code+'…');
   let p=null;
   try{
-    const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+encodeURIComponent(code)+'.json?fields=product_name,product_name_en,brands,nutriments,ingredients_text_en,ingredients_text,categories_tags');
+    const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+encodeURIComponent(code)+'.json?fields='+OFF_FIELDS);
     const j=await r.json();
-    if(j&&j.status===1&&j.product){const x=j.product,n=x.nutriments||{},tags=x.categories_tags||[];
-      const salt=num(n.salt_100g)??(num(n.sodium_100g)!=null?Math.round(n.sodium_100g*250)/100:null);
-      p={name:[String(x.brands||'').split(',')[0].trim(),String(x.product_name_en||x.product_name||'').trim()].filter(Boolean).join(' ').slice(0,120),code,source:'off',
-        kind:tags.some(t=>t.includes('en:beverages'))?'drink':'food',category:catFromTags(tags),
-        per100:{fat:num(n.fat_100g),sat:num(n['saturated-fat_100g']),sugar:num(n.sugars_100g),salt},basis:'label_per_100',
-        ingredients:String(x.ingredients_text_en||x.ingredients_text||'')};}
+    if(j&&j.status===1&&j.product)p=fromOff(j.product,code);
   }catch{return message('Couldn’t reach the food database','Check your internet connection, or snap the label instead.',[['Snap the label',()=>$('fLabel').click()],['Try again',()=>lookupCode(code),1]])}
   if(p&&p.per100.sat!=null)return finish(p);
   message(p?'Found it, but the nutrition info is incomplete':'Not in the database yet',(p&&p.name?p.name+'. ':'')+'Snap the nutrition label and the result will be saved under barcode '+code+'.',[['Snap the label',()=>$('fLabel').click()],['Type values in',()=>showForm(p||{code}),1]]);

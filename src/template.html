@@ -24,6 +24,7 @@
 .steps{padding-left:20px}.steps li{margin:6px 0}
 .hint{background:var(--card);border-radius:14px;padding:12px 14px;margin-top:14px;font-size:15px}
 #lq{margin-top:8px}
+.banner{margin:0;padding:14px 18px 0;font-size:15px}.swaps li{padding:4px}
 .btn.ghost{background:var(--bg);border:1.5px solid var(--line)}
 .wrap{padding-bottom:max(48px,env(safe-area-inset-bottom))}
 </style>
@@ -66,6 +67,7 @@
   <p class="foot">Thresholds come from the Heart UK guide's per-100g label table (drinks per 100ml). Barcode data comes from Open Food Facts, a free community database, so check it against the pack. This app helps you read labels; it doesn't replace advice from your child's dietitian or doctor.</p>
 </div>
 <script src="zxing.min.js"></script>
+<script src="tesseract/tesseract.min.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
