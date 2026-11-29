@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FH Food Check</title>
+<meta name="theme-color" content="#12343b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Food Check">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;700&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+/*STYLE*/
+<style>
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.gear{background:var(--card);border:0;border-radius:12px;width:44px;height:44px;color:var(--ink);cursor:pointer;flex:none}
+.gear svg{width:22px;height:22px}
+.cam{position:relative;background:#000;aspect-ratio:4/3;overflow:hidden}
+.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.aim{position:absolute;left:12%;right:12%;top:30%;bottom:30%;border:3px solid #fff;border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.steps{padding-left:20px}.steps li{margin:6px 0}
+.hint{background:var(--card);border-radius:14px;padding:12px 14px;margin-top:14px;font-size:15px}
+#lq{margin-top:8px}
+.btn.ghost{background:var(--bg);border:1.5px solid var(--line)}
+.wrap{padding-bottom:max(48px,env(safe-area-inset-bottom))}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div><h1>FH food check</h1><p class="sub">Checked against her Heart UK cholesterol sheet, per 100g</p></div>
+    <button class="gear" id="bSet" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
+
+  <div class="acts">
+    <button class="big code" id="bCode" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6v12M7 6v12M10 6v12M14 6v12M16 6v12M20 6v12"/></svg>
+      <b>Scan barcode</b><span>Live camera lookup</span>
+    </button>
+    <button class="big label" id="bLabel" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="4"/><path d="M8 6l1.5-2h5L16 6"/></svg>
+      <b>Snap the label</b><span>Nutrition and ingredients</span>
+    </button>
+  </div>
+  <input type="file" id="fLabel" accept="image/*" capture="environment" class="hide">
+  <input type="file" id="fGallery" accept="image/*" multiple class="hide">
+  <div class="minor">
+    <button class="link" id="bGallery" type="button">Use photos from gallery</button>
+    <button class="link" id="bType" type="button">Type values in</button>
+    <button class="link" id="bAsk" type="button">Check a food with no label</button>
+  </div>
+  <p class="hint hide" id="keyHint">Barcode scanning works now. To read label photos, add a free Google key in Settings (the cog, top right).</p>
+
+  <div id="stage"></div>
+
+  <section class="more">
+    <h3>Checked before</h3>
+    <input id="lq" type="search" placeholder="Search your checks">
+    <p class="note" id="listNote"></p>
+    <ul class="list" id="list"></ul>
+  </section>
+
+  <p class="foot">Thresholds come from the Heart UK guide's per-100g label table (drinks per 100ml). Barcode data comes from Open Food Facts, a free community database, so check it against the pack. This app helps you read labels; it doesn't replace advice from your child's dietitian or doctor.</p>
+</div>
+<script src="zxing.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const stage=$('stage');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=typeof v==='string'?parseFloat(v.replace(',','.')):v;return typeof n==='number'&&isFinite(n)&&n>=0?n:null};
+/*ENGINE*/
+/*APP*/
+}
+</script>
+</body>
+</html>

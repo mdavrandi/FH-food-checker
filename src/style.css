@@ -1,0 +1,63 @@
+<style>
+/* VOICE: calm, kind kitchen-counter helper; one clear answer, no fuss.
+   IDEA: the UK front-of-pack traffic-light label, blown up to a verdict.
+   PICTURE: the result card: a full-colour verdict band over four traffic-light tiles.
+   COLOUR and TYPE: white / deep teal ink, the sheet's green-amber-red; Lexend titles, Figtree body.
+   LAYOUT: one column, two big actions on top, result stage, then the family's checked list. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1c1f);--card:light-dark(#f3f6f6,#172a2e);--ink:light-dark(#12343b,#e7f0f0);--mute:light-dark(#5b7277,#9db3b6);
+--line:light-dark(#dbe4e5,#29424a);--g:#2f9e44;--a:#e8a317;--r:#d6332f;--grey:#7d8f92;--teal:light-dark(#12343b,#7fd1cf);--on:light-dark(#fff,#0f1c1f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:640px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) 16px 48px}
+h1,h2,h3{font-family:Lexend,Figtree,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:30px}h2{font-size:24px}h3{font-size:17px}
+.sub{color:var(--mute);margin:4px 0 18px;font-size:15px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big{display:flex;flex-direction:column;gap:4px;justify-content:flex-end;min-height:118px;padding:16px;border-radius:18px;border:0;cursor:pointer;text-align:left;font:inherit;color:#fff}
+.big b{font:700 19px/1.15 Lexend,sans-serif}.big span{font-size:14px;opacity:.9}
+.big.label{background:var(--teal);color:var(--on)}.big.code{background:var(--r)}
+.big svg{width:34px;height:34px;margin-bottom:auto}
+.minor{display:flex;flex-wrap:wrap;gap:8px 16px;margin:12px 2px 0;font-size:15px}
+.link{background:none;border:0;padding:6px 0;color:var(--teal);font:600 15px Figtree,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:44px}
+input,select,textarea{font:16px Figtree,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+.btn{min-height:44px;padding:10px 16px;border-radius:12px;border:0;background:var(--teal);color:var(--on);font:700 15px Figtree,sans-serif;cursor:pointer}
+.btn.ghost{background:var(--card);color:var(--ink)}
+.btn:disabled{opacity:.5}
+#stage{margin-top:20px}
+.card{background:var(--card);border-radius:18px;overflow:hidden}
+.band{padding:18px 18px 16px;color:#fff}.band p{margin:6px 0 0;font:700 15px Figtree,sans-serif;opacity:.95}
+.v-green{background:var(--g)}.v-amber{background:var(--a);color:#24190a}.v-red{background:var(--r)}.v-grey{background:var(--grey)}
+.verdict{display:flex;align-items:center;gap:10px;font:700 26px/1.1 Lexend,sans-serif}
+.verdict i{width:22px;height:22px;border-radius:50%;border:3px solid currentColor;flex:none}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:14px}
+.tile{border-radius:12px;padding:10px 6px;text-align:center;background:var(--bg);border:2px solid var(--line)}
+.tile small{display:block;font-size:13px;font-weight:600}.tile b{display:block;font:700 18px Lexend,sans-serif;white-space:nowrap}
+.tile em{display:block;font-style:normal;font-size:13px;font-weight:700;text-transform:uppercase}
+.t-low{background:var(--g);border-color:var(--g);color:#fff}.t-med{background:var(--a);border-color:var(--a);color:#24190a}.t-high{background:var(--r);border-color:var(--r);color:#fff}
+.body{padding:0 18px 18px}.body ul{margin:0 0 10px;padding-left:20px}.body li{margin:4px 0}
+.kicker{font-weight:700;font-size:13px;color:var(--mute);margin:12px 0 2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.busy{display:flex;gap:14px;align-items:center;padding:22px}
+.spin{width:28px;height:28px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--teal);animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+form.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:18px}
+form.grid label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600}
+form.grid .full{grid-column:1/-1}
+.seg{display:flex;gap:6px}.seg label{flex:1;flex-direction:row!important;align-items:center;gap:8px!important;border:1.5px solid var(--line);border-radius:10px;padding:10px;min-height:44px}
+.seg input{width:auto}
+.list{list-style:none;margin:8px 0 0;padding:0}
+.list li{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}
+.list button.item{flex:1;display:flex;align-items:center;gap:10px;background:none;border:0;padding:4px 0;color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-height:40px}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.d-green{background:var(--g)}.d-amber{background:var(--a)}.d-red{background:var(--r)}.d-grey{background:var(--grey)}
+.when{margin-left:auto;color:var(--mute);font-size:13px;white-space:nowrap}
+.x{background:none;border:0;color:var(--mute);font-size:20px;width:40px;height:40px;cursor:pointer}
+section.more{margin-top:28px}
+.foot{margin-top:28px;font-size:13px;color:var(--mute)}
+.hide{display:none!important}
+@media(max-width:420px){.tiles{gap:4px;padding:10px}.tile b{font-size:16px}form.grid{grid-template-columns:1fr}}
+</style>
